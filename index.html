@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PLN 3113 Devam Durumu</title>
+<style>
+  :root { --bg:#f6f4ef; --panel:#fff; --ink:#22262b; --muted:#5d636b; --line:#ddd8cf; --navy:#1f3864;
+          --ok:#2e7d4f; --warn:#a86b00; --risk:#b4442c; --fail:#8f1f12; --okbg:#e3f1e8; --warnbg:#fff3d6; --riskbg:#fbe3dc; --failbg:#f6d4cf; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16191d; --panel:#1f2328; --ink:#e8e6e1; --muted:#a6acb3; --line:#343a41; --navy:#8fb0e6;
+            --ok:#7fd3a0; --warn:#f2c46b; --risk:#f29b85; --fail:#ff8a7a; --okbg:#1d3326; --warnbg:#3a2f14; --riskbg:#3d231d; --failbg:#4a1d18; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.45rem; margin:0 0 4px; color:var(--navy); }
+  .sub { color:var(--muted); margin:0 0 20px; font-size:.95rem; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .warn { border-left:4px solid var(--warn); }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  button { margin-top:14px; font:inherit; font-weight:600; padding:10px 18px; border:0; border-radius:8px; background:var(--navy); color:var(--panel); cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .err { color:var(--risk); margin-top:10px; min-height:1.4em; }
+  .badge { display:inline-block; font-weight:700; padding:3px 12px; border-radius:99px; }
+  .b-UYGUN { background:var(--okbg); color:var(--ok); } .b-DİKKAT { background:var(--warnbg); color:var(--warn); }
+  .b-RİSK { background:var(--riskbg); color:var(--risk); } .b-KALDI { background:var(--failbg); color:var(--fail); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px) { .grid { grid-template-columns:1fr; } }
+  .grid h3 { margin:0 0 8px; font-size:1.05rem; }
+  dl { display:grid; grid-template-columns:auto auto; gap:4px 12px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .big { font-size:1.6rem; font-weight:800; }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PLN 3113 Şehir Planlama Projesi III · Devam Durumu</h1>
+  <p class="sub">2026-2027 Güz · Bilgilendirme amaçlı geçici sayfa</p>
+
+  <div class="card warn">
+    <strong>Kesin değerler DEYSİS'tedir.</strong> Bu sayfadaki sayılar DEYSİS kayıtlarından belirli bir tarihte alınmış
+    bir kopyaya ve aşağıda yazan varsayımlara göre hesaplanmıştır. Sonraki düzeltmeler ve yeni yoklamalar burada hemen
+    görünmeyebilir. Devam durumunuzu mutlaka <strong>deysis.deu.edu.tr</strong> üzerinden kontrol edin; bir uyuşmazlık
+    görürseniz şube hocanıza bildirin.
+  </div>
+
+  <div class="card" id="giris">
+    <form id="f" autocomplete="off">
+      <label for="no">Öğrenci numarası</label>
+      <input id="no" inputmode="numeric" pattern="[0-9]*" required placeholder="Örn. 2024516000">
+      <label for="soyad">Soyadı</label>
+      <input id="soyad" required placeholder="DEYSİS'teki gibi; birden fazla soyadınız varsa sonuncusu">
+      <button id="btn" type="submit">Devam durumumu göster</button>
+      <div class="err" id="err" role="alert"></div>
+      <p class="muted">Bilgileriniz bu sayfadan dışarı gönderilmez; şifre çözme tarayıcınızda yapılır.</p>
+    </form>
+  </div>
+
+  <div id="sonuc" class="hidden"></div>
+
+  <div class="card muted" id="varsayim"></div>
+</main>
+<script>
+"use strict";
+const TRMAP = {"Ç":"C","Ğ":"G","İ":"I","I":"I","Ö":"O","Ş":"S","Ü":"U","ç":"c","ğ":"g","ı":"i","i":"i","ö":"o","ş":"s","ü":"u"};
+const normSurname = s => { const w = s.trim().split(/\s+/).pop() || ""; return [...w].map(c => TRMAP[c] || c).join("").toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let DATA = null;
+
+async function load() {
+  const r = await fetch("veri.json", {cache: "no-store"});
+  DATA = await r.json();
+  const m = DATA.meta, kal = m.kalan;
+  const t = kal.filter(k => k.T).map(k => k.gun).join(", "), u = kal.filter(k => k.U).map(k => k.gun).join(", ");
+  document.getElementById("varsayim").innerHTML =
+    `<strong>Hesap varsayımları.</strong> Veri: DEYSİS, ${esc(m.veri_tarihi)} dahil alınmış yoklamalar (sayfa ${esc(m.uretim)} tarihinde hazırlandı). ` +
+    `Dönem sonunda teorik saatlerin en az %${Math.round(m.esik.T*100)}'ine, uygulama saatlerinin en az %${Math.round(m.esik.U*100)}'ine katılmak gerekir; ` +
+    `gereken saat yukarı yuvarlanır. Görevli/izinli saatler katılım sayılır. Kalan yoklamalar DEYSİS ders programından alınmıştır — ` +
+    `teori: ${esc(t)} (her biri 4 saat, 08:30–12:00); uygulama: ${esc(u)} (her biri 4 saat, 13:00–16:30). ` +
+    `Başka yoklama alınmayacağı ya da iptal olmayacağı varsayılmıştır; program değişirse sayılar değişir.`;
+}
+
+async function bul(no, soyad) {
+  const m = DATA.meta, enc = new TextEncoder();
+  const base = await crypto.subtle.importKey("raw", enc.encode(`${parseInt(no, 10)}|${normSurname(soyad)}`), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: b64(m.salt), iterations: m.iter}, base, 256);
+  const idbuf = await crypto.subtle.digest("SHA-256", new Uint8Array([...enc.encode("id|"), ...new Uint8Array(bits)]));
+  const rid = hex(idbuf).slice(0, 24);
+  const rec = DATA.kayitlar.find(k => k.id === rid);
+  if (!rec) return null;
+  const key = await crypto.subtle.importKey("raw", bits, "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(rec.iv)}, key, b64(rec.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+const ACIK = {UYGUN: "Teori ve uygulamada üç ya da daha fazla oturum daha kaçırma payınız var.",
+              "DİKKAT": "Teori ya da uygulamada en çok iki oturum daha kaçırabilirsiniz.",
+              "RİSK": "Teori ya da uygulamada en çok bir oturum daha kaçırabilirsiniz.",
+              KALDI: "Kalan yoklamaların tamamına katılsanız da devam koşulu sağlanamıyor görünüyor. Lütfen şube hocanızla görüşün."};
+
+function blok(ad, r) {
+  const pay = r.kacirabilir_saat === null
+    ? `<div class="big" style="color:var(--fail)">Sınır aşıldı</div><div class="muted">Kalan derslerin hepsine gelinse de ${r.sinir_asim_saat} saat eksik kalıyor.</div>`
+    : `<div class="big">${r.kacirabilir_oturum} oturum</div><div class="muted">(${r.kacirabilir_saat} saat) daha kaçırırsanız sınırda kalırsınız; bir saat fazlası kalmanız demektir.</div>`;
+  return `<div class="card"><h3>${ad}</h3>
+    <dl><dt>Alınan yoklama</dt><dd>${r.yapilan} saat</dd>
+        <dt>Katıldığınız</dt><dd>${r.katildi} saat</dd>
+        <dt>Devamsızlık</dt><dd>${r.devamsiz} saat</dd>
+        <dt>Kalan yoklama</dt><dd>${r.kalan} saat (${r.kalan/4} oturum)</dd>
+        <dt>Dönem sonu gereken</dt><dd>≥ ${r.gerekli} / ${r.donem_toplam} saat</dd>
+        <dt>Kalanlardan en az</dt><dd>${r.en_az_gelmeli_saat === null ? "—" : r.en_az_gelmeli_saat + " saat"}</dd></dl>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+    <div class="muted">Daha kaçırabileceğiniz</div>${pay}</div>`;
+}
+
+function goster(p) {
+  const gun = p.devamsiz_gunler.length
+    ? `<table><thead><tr><th>Tarih</th><th class="n">Teori (saat)</th><th class="n">Uygulama (saat)</th></tr></thead><tbody>` +
+      p.devamsiz_gunler.map(g => `<tr><td>${esc(g.tarih)}</td><td class="n">${g.T || "–"}</td><td class="n">${g.U || "–"}</td></tr>`).join("") + `</tbody></table>`
+    : `<p class="muted">Devamsız kaydınız görünmüyor.</p>`;
+  const el = document.getElementById("sonuc");
+  el.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+      <div><strong>${esc(p.ad)}</strong><div class="muted">${esc(p.sube)}. şube</div></div>
+      <span class="badge b-${esc(p.durum)}">${esc(p.durum)}</span></div>
+      <p style="margin:10px 0 0">${esc(ACIK[p.durum] || "")}</p></div>
+    <div class="grid">${blok("Teori", p.T)}${blok("Uygulama", p.U)}</div>
+    <div class="card"><h3 style="margin-top:0">Devamsız görünen saatler</h3>${gun}</div>
+    <div class="card warn"><strong>Hatırlatma:</strong> Bu değerler bilgilendirme amaçlıdır; kesin durum için DEYSİS'i kontrol edin.</div>`;
+  el.classList.remove("hidden");
+  el.scrollIntoView({behavior: "smooth"});
+}
+
+document.getElementById("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const no = document.getElementById("no").value.replace(/\D/g, ""), soyad = document.getElementById("soyad").value;
+  const err = document.getElementById("err"), btn = document.getElementById("btn");
+  err.textContent = ""; document.getElementById("sonuc").classList.add("hidden");
+  if (no.length < 6 || !normSurname(soyad)) { err.textContent = "Öğrenci numaranızı ve soyadınızı girin."; return; }
+  btn.disabled = true; btn.textContent = "Kontrol ediliyor…";
+  try {
+    if (!DATA) await load();
+    const p = await bul(no, soyad);
+    if (!p) err.textContent = "Bu numara ve soyadıyla kayıt bulunamadı. Bilgileri DEYSİS'teki gibi yazdığınızdan emin olun.";
+    else goster(p);
+  } catch (x) { err.textContent = "Kayıt açılamadı. Sayfayı yenileyip tekrar deneyin."; }
+  finally { btn.disabled = false; btn.textContent = "Devam durumumu göster"; }
+});
+load().catch(() => { document.getElementById("err").textContent = "Veri yüklenemedi. Sayfayı yenileyin."; });
+</script>
+</body>
+</html>
